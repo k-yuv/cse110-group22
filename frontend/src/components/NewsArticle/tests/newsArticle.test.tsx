@@ -7,8 +7,8 @@ import { BACK_BUTTON_LABEL } from '../../Back-Button/backButtonView';
 import { GO_BACK_LABEL, STAY_LABEL } from '../../Back-Confirmation/backConfirmationContent';
 import NewsArticle from '../newsArticleView';
 import { ACTIVITY_NAME, HINT_TEXT, SUBMIT_LABEL, TODO_TEXT } from '../newsArticleContent';
-import { getResultMessage, gradeHighlights } from '../newsArticleRules';
-import { getArticleActivity } from '../../../services/articles';
+import { getArticleActivity, submitHighlights } from '../../../services/articles';
+import { FALSE_IDS } from './fakeArticleService';
 import { CLOSE_LABEL, DIALOG_LABEL, OPEN_LABEL } from '../../Journal/journalContent';
 
 // Tests can't draw the canvas (see internal-docs/Konva-Testing.md), so the
@@ -24,9 +24,15 @@ vi.mock('react-konva', () => ({
   Image: () => null,
 }));
 
+// A fake article backend (see fakeArticleService.ts).
 vi.mock('../../../services/articles', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../services/articles')>();
-  return { ...actual, getArticleActivity: vi.fn(actual.getArticleActivity) };
+  const fake = await import('./fakeArticleService');
+  return {
+    ...actual,
+    getArticleActivity: vi.fn(fake.fakeGetArticleActivity),
+    submitHighlights: vi.fn(fake.fakeSubmitHighlights),
+  };
 });
 
 function renderNewsArticle() {
@@ -79,12 +85,24 @@ describe('NewsArticle', () => {
 
   it('shows the fail message when nothing is highlighted and the player submits', async () => {
     const user = userEvent.setup();
-    const { answerKey } = await getArticleActivity();
     renderNewsArticle();
 
     await user.click(await screen.findByRole('button', { name: SUBMIT_LABEL }));
 
-    expect(screen.getByRole('status')).toHaveTextContent(getResultMessage(gradeHighlights([], answerKey)));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      `You found 0 of ${FALSE_IDS.length} false sentences.`,
+    );
+  });
+
+  it('shows an error if the highlights cannot be checked', async () => {
+    const user = userEvent.setup();
+    vi.mocked(submitHighlights).mockRejectedValueOnce(new Error('offline'));
+    renderNewsArticle();
+
+    await user.click(await screen.findByRole('button', { name: SUBMIT_LABEL }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not check your highlights');
+    expect(screen.getByRole('button', { name: SUBMIT_LABEL })).toBeEnabled();
   });
 
   it('shows an error and no Submit button if the article fails to load', async () => {

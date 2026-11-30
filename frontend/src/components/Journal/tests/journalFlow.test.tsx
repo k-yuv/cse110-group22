@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../../../App';
 import { ROUTES } from '../../../routes';
-import { getArticleActivity } from '../../../services/articles';
+import { EVIDENCE_IDS, FAKE_ARTICLE, FALSE_IDS } from '../../NewsArticle/tests/fakeArticleService';
 import { getEvidence } from '../../../services/journal';
 import { ADD_EVIDENCE_LABEL, CONTINUE_LABEL, SUBMIT_LABEL } from '../../NewsArticle/newsArticleContent';
 import { ALL_STORY_EVIDENCE } from '../storyEvidence';
@@ -14,6 +14,17 @@ import { LOAD_ERROR_TEXT, OPEN_LABEL, PREVIOUS_LABEL, RETRY_LABEL } from '../jou
 // Integration: runs the real App, screens and (mock) services together, from
 // collecting evidence in Online Articles to reading it on the desk after a
 // reload.
+
+// The Online Articles backend isn't running in tests, so a fake stands in.
+vi.mock('../../../services/articles', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/articles')>();
+  const fake = await import('../../NewsArticle/tests/fakeArticleService');
+  return {
+    ...actual,
+    getArticleActivity: vi.fn(fake.fakeGetArticleActivity),
+    submitHighlights: vi.fn(fake.fakeSubmitHighlights),
+  };
+});
 
 vi.mock('../../../services/journal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../services/journal')>();
@@ -76,12 +87,12 @@ function reload(app: ReturnType<typeof render>, route: string) {
 
 async function passOnlineArticles(user: ReturnType<typeof userEvent.setup>) {
   const app = renderGame(ROUTES.onlineArticle);
-  const { segments, answerKey, evidenceIds } = await getArticleActivity();
+  const evidenceIds = EVIDENCE_IDS;
 
   await screen.findByRole('button', { name: SUBMIT_LABEL });
   await user.click(screen.getAllByTestId('image')[HIGHLIGHTER_IMAGE]);
-  for (const { segmentId } of answerKey) {
-    const sentence = segments.find((segment) => segment.id === segmentId)!;
+  for (const segmentId of FALSE_IDS) {
+    const sentence = FAKE_ARTICLE.segments.find((segment) => segment.id === segmentId)!;
     await user.click(screen.getByText(sentence.text));
   }
   await user.click(screen.getByRole('button', { name: SUBMIT_LABEL }));

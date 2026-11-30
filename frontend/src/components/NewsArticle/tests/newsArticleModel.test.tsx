@@ -6,14 +6,21 @@ import { useNewsArticleModel } from '../newsArticleModel';
 import { ADD_EVIDENCE_FIRST_MESSAGE, MESSAGE_SECONDS } from '../newsArticleContent';
 import { addEvidence } from '../journalAdapter';
 import { ROUTES } from '../../../routes';
-import { getArticleActivity } from '../../../services/articles';
+import { getArticleActivity, submitHighlights } from '../../../services/articles';
+import { EVIDENCE_IDS, FAKE_ARTICLE, FALSE_IDS, fakeSubmitHighlights } from './fakeArticleService';
 import { completeActivity, getProgress } from '../../../services/progress';
 
-// The real mock article and progress services, except a single test can make
-// one of them fail with mockRejectedValueOnce.
+// A fake article backend (fakeArticleService.ts) and the real mock progress
+// service, except a single test can make one of them fail with
+// mockRejectedValueOnce.
 vi.mock('../../../services/articles', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../services/articles')>();
-  return { ...actual, getArticleActivity: vi.fn(actual.getArticleActivity) };
+  const fake = await import('./fakeArticleService');
+  return {
+    ...actual,
+    getArticleActivity: vi.fn(fake.fakeGetArticleActivity),
+    submitHighlights: vi.fn(fake.fakeSubmitHighlights),
+  };
 });
 vi.mock('../../../services/progress', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../services/progress')>();
@@ -30,20 +37,18 @@ function Router({ children }: { children: ReactNode }) {
 
 // The article is drawn on a canvas, which tests can't see (see
 // internal-docs/Konva-Testing.md), so these tests run the model directly and
-// read the router's path to see where Continue went. Sentence ids come from
-// the loaded article rather than being typed out, so changing the story
-// doesn't break the tests.
+// read the router's path to see where Continue went. The article and which
+// sentences are false come from fakeArticleService.ts.
 async function renderArticleModel() {
   const { result } = renderHook(() => ({ article: useNewsArticleModel(), path: useLocation().pathname }), {
     wrapper: Router,
   });
   await waitFor(() => expect(result.current.article.loading).toBe(false));
 
-  const { segments, answerKey, evidenceIds } = result.current.article.activity!;
-  const answerIds = answerKey.map((entry) => entry.segmentId);
-  const wrongId = segments.find((segment) => !answerIds.includes(segment.id))!.id;
+  const answerIds = FALSE_IDS;
+  const wrongId = FAKE_ARTICLE.segments.find((segment) => !answerIds.includes(segment.id))!.id;
 
-  return { result, answerIds, wrongId, evidenceIds };
+  return { result, answerIds, wrongId, evidenceIds: EVIDENCE_IDS };
 }
 
 type ArticleResult = Awaited<ReturnType<typeof renderArticleModel>>['result'];
@@ -54,9 +59,8 @@ function clickSentences(result: ArticleResult, ids: string[]) {
 
 // Highlights exactly the misinformation and submits it.
 async function passArticle(result: ArticleResult) {
-  const { answerKey } = result.current.article.activity!;
   act(() => result.current.article.onToggleHighlighter());
-  clickSentences(result, answerKey.map((entry) => entry.segmentId));
+  clickSentences(result, FALSE_IDS);
   await act(async () => result.current.article.onSubmit());
 }
 
@@ -126,6 +130,70 @@ describe('useNewsArticleModel', () => {
     expect(result.current.article.highlightedIds).toEqual([answerIds[0], wrongId]);
     expect(addEvidence).not.toHaveBeenCalled();
     expect(await getProgress()).toEqual([]);
+  });
+
+  it('sends the highlights to the backend for the loaded article', async () => {
+    const { result, answerIds, wrongId } = await renderArticleModel();
+    act(() => result.current.article.onToggleHighlighter());
+    clickSentences(result, [wrongId, answerIds[0]]);
+
+    await act(async () => result.current.article.onSubmit());
+
+    expect(submitHighlights).toHaveBeenCalledWith(FAKE_ARTICLE.id, [wrongId, answerIds[0]]);
+    expect(result.current.article.result).toEqual({ passed: false, correctCount: 1, missedCount: 1, extraCount: 1 });
+  });
+
+  it('shows an error and keeps the highlights if the highlights cannot be checked', async () => {
+    const { result, answerIds } = await renderArticleModel();
+    act(() => result.current.article.onToggleHighlighter());
+    clickSentences(result, answerIds);
+    vi.mocked(submitHighlights).mockRejectedValueOnce(new Error('offline'));
+
+    await act(async () => result.current.article.onSubmit());
+
+    expect(result.current.article.error).toBe('Could not check your highlights');
+    expect(result.current.article.result).toBeNull();
+    expect(result.current.article.submitting).toBe(false);
+    expect(result.current.article.highlightedIds).toEqual(answerIds);
+
+    // Trying again clears the error and can pass.
+    await act(async () => result.current.article.onSubmit());
+
+    expect(result.current.article.error).toBe('');
+    expect(result.current.article.result?.passed).toBe(true);
+  });
+
+  it('locks the sentences and ignores another submit while the highlights are being checked', async () => {
+    const { result, answerIds, wrongId } = await renderArticleModel();
+    act(() => result.current.article.onToggleHighlighter());
+    clickSentences(result, answerIds);
+    let finish!: () => void;
+    vi.mocked(submitHighlights).mockImplementationOnce(
+      (id, ids) =>
+        new Promise((resolve) => {
+          finish = () => void fakeSubmitHighlights(id, ids).then(resolve);
+        }),
+    );
+
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.article.onSubmit();
+    });
+    expect(result.current.article.submitting).toBe(true);
+
+    clickSentences(result, [wrongId]);
+    await act(async () => result.current.article.onSubmit());
+
+    expect(result.current.article.highlightedIds).toEqual(answerIds);
+    expect(submitHighlights).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finish();
+      await pending;
+    });
+
+    expect(result.current.article.submitting).toBe(false);
+    expect(result.current.article.result?.passed).toBe(true);
   });
 
   it('clears a failed result once the player changes a highlight', async () => {

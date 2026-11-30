@@ -19,13 +19,13 @@ The screen is the page at `/online-article`, opened from the **Online Articles**
 1. Click the highlighter to pick it up. It follows the mouse, with its tip on the pointer, and a dark outline stays where it was.
 2. Click a sentence to highlight it yellow. Click it again to remove the highlight. Without the highlighter, sentences show a "not allowed" cursor and ignore clicks.
 3. Click the outline to put the highlighter back.
-4. Click **Submit**.
+4. Click **Submit**. The highlights are sent to the backend to be graded, and Submit is disabled until it answers. If it can't be reached, an error shows and the highlights stay so the player can submit again.
    - **Fail:** a message says how many false sentences were found, and whether any true ones were highlighted, without saying which. The highlights stay so the player can fix them. Changing a highlight clears the message.
    - **Pass:** every false sentence and nothing else is highlighted. The evidence goes to the Journal, `articles` is marked done, the sentences lock, and the highlighter is put away. **Continue** returns to the desk, which shows Done! and unlocks Social Media Posts.
 
 ### Grading
 
-Sentences are graded as whole sentences, by id. The player passes only with **no missed and no extra** highlights, so highlighting the whole article doesn't work.
+Grading happens on the backend, so the browser never learns which sentences are false. Sentences are graded as whole sentences, by id. The player passes only with **no missed and no extra** highlights, so highlighting the whole article doesn't work. On a fail the backend only sends counts. On a pass it also sends the evidence ids for the Journal.
 
 | Highlighted (answers are s2 and s4) | Result |
 | --- | --- |
@@ -34,9 +34,19 @@ Sentences are graded as whole sentences, by id. The player passes only with **no
 | s2, s4, s1 | Fail: 1 extra |
 | Nothing | Fail: 2 missed |
 
+### Backend routes
+
+The article lives in `backend/seed/onlineArticles.json`, which is copied to `backend/data/onlineArticles.json` when the server starts if that file is missing. Each article has an `id`, the `transcript`, the `segments` (sentences), the `falseSegmentIds`, and the `evidenceIds` a pass unlocks. The screen loads the article with id `ONLINE_ARTICLE_ID` (`catnip-study`) from `services/articles.ts`.
+
+| Route | Called by | Returns |
+| --- | --- | --- |
+| `GET /api/online-articles/:id` | `getArticleActivity()` when the screen opens | `{ id, transcript, segments }`, without the false sentences or the evidence |
+| `POST /api/online-articles/:id/answers` with `{ highlightedIds }` | `submitHighlights(id, ids)` on **Submit** | `{ passed, correctCount, missedCount, extraCount }`, plus `evidenceIds` on a pass |
+
+Both respond 404 for an unknown id. The backend code is in `backend/src/features/onlineArticles/`.
+
 ### Mocks and placeholders
 
-- **Article content:** `services/articles.ts` returns a placeholder Big Drug Inc. catnip story from `getArticleActivity()`. It's async like a real request, so connecting a backend route only changes that function.
 - **Journal:** `journalAdapter.ts` turns each piece of article evidence into an `EvidenceModel` and adds it to the shared [Journal](Journal.md). If it can't be saved, an error shows and the player can submit again.
 - **Progress:** uses the real (mock) `services/progress.ts`, like the desk.
 
@@ -51,7 +61,7 @@ Everything is in `frontend/src/`:
 ```
 frontend/src/
 ├── services/
-│   └── articles.ts                 ← data shapes, mock content, getArticleActivity()
+│   └── articles.ts                 ← data shapes, getArticleActivity(), submitHighlights()
 ├── assets/
 │   ├── Newspaper-Template-2.png    ← the newspaper
 │   ├── Highlighter.png             ← the highlighter
@@ -59,10 +69,11 @@ frontend/src/
 └── components/NewsArticle/
     ├── newsArticleView.tsx         ← draws the screen (display only)
     ├── newsArticleModel.tsx        ← state, loading, highlighter, submit
-    ├── newsArticleRules.ts         ← toggling, grading, result message (plain functions, no React)
+    ├── newsArticleRules.ts         ← toggling, result message (plain functions, no React)
     ├── newsArticleContent.ts       ← labels, colors, and where each part sits
     ├── journalAdapter.ts           ← hands article evidence to the Journal
     └── tests/
+        ├── fakeArticleService.ts   ← fake backend the component tests use
         ├── newsArticleRules.test.ts
         ├── newsArticleModel.test.tsx
         └── newsArticle.test.tsx
@@ -84,9 +95,9 @@ The view also reuses `Desk/parts/HoverSpotlight.tsx` for the glow-and-grow hover
 
 | I want to... | Open |
 | --- | --- |
-| Change the story, the transcript, or which sentences are false | `services/articles.ts` (`MOCK_ACTIVITY`) |
-| Connect to a real backend route | `services/articles.ts` (`getArticleActivity`) |
-| Change the pass rule or the result message | `newsArticleRules.ts` |
+| Change the story, the transcript, or which sentences are false | `backend/seed/onlineArticles.json` (then delete `backend/data/onlineArticles.json` so it's copied again) |
+| Change the pass rule | `backend/src/features/onlineArticles/onlineArticles.service.ts` (`gradeHighlights`) |
+| Change the result message | `newsArticleRules.ts` |
 | Change what happens on submit or Continue | `newsArticleModel.tsx` |
 | Move or resize something, or change a color or label | `newsArticleContent.ts` |
 | Fit the sentences to a different newspaper image | `ARTICLE_COLUMN` and `NEWSPAPER_LAYOUT` in `newsArticleContent.ts` |
@@ -96,19 +107,21 @@ The view also reuses `Desk/parts/HoverSpotlight.tsx` for the glow-and-grow hover
 
 - The newspaper's text column is small, so keep the article to **4–5 short sentences**. Each sentence gets an equal-height row.
 - Each false claim must be its own sentence, since the player highlights whole sentences.
-- Every `answerKey` entry's `segmentId` must match a sentence's `id`, and its `evidence` is what goes into the Journal.
+- Every id in `falseSegmentIds` must match a sentence's `id`, and every id in `evidenceIds` must exist in `Journal/storyEvidence.ts`.
 
 ## How it's tested
 
-Run the tests from `frontend/` with `npm test`.
+Run the tests from `frontend/` and `backend/` with `npm test`.
 
 | Test file | What it checks |
 | --- | --- |
-| `newsArticleRules.test.ts` | Grading for exact, partial, extra, and empty highlights. Toggling a highlight on and off without changing the original array. The pass and fail messages. |
-| `newsArticleModel.test.tsx` | Loading and a load error. Picking up and putting down the highlighter. Clicks ignored without it. Highlighting and removing a highlight. A fail keeps the highlights and saves nothing. Changing a highlight clears the result. **A pass hands each piece of evidence to the Journal and saves progress.** Submitting again after evidence fails to save. The highlighter is put away and sentences lock after a pass. A save error. Resizing. Continue goes to the desk. |
-| `newsArticle.test.tsx` | The to-do heading, the fail message after submitting with nothing highlighted, and the load error. |
+| `backend/.../onlineArticles.test.ts` | Grading for exact, partial, extra, empty, and repeated highlights. Both routes: the article is sent without the answers, a fail sends counts only, a pass sends the evidence, unknown ids, bad bodies, and unreadable data. The seed file only marks sentences that exist as false. |
+| `services/tests/articles.test.ts` | The URLs and body the service sends, and that it throws on an error response. |
+| `newsArticleRules.test.ts` | Toggling a highlight on and off without changing the original array. The pass and fail messages. |
+| `newsArticleModel.test.tsx` | Loading and a load error. Highlights are sent for the loaded article. A grading error keeps the highlights and can be retried. Sentences lock and a second submit is ignored while grading. Picking up and putting down the highlighter. Clicks ignored without it. Highlighting and removing a highlight. A fail keeps the highlights and saves nothing. Changing a highlight clears the result. **A pass hands each piece of evidence to the Journal and saves progress.** Submitting again after evidence fails to save. The highlighter is put away and sentences lock after a pass. A save error. Resizing. Continue goes to the desk. |
+| `newsArticle.test.tsx` | The to-do heading, the fail message after submitting with nothing highlighted, the load error, and the grading error. |
 
-Like the desk, the tests can't see inside the canvas (see [Konva-Testing.md](Konva-Testing.md)), so they run `useNewsArticleModel()` directly with `renderHook`. Sentence ids and answers come from the loaded article instead of being typed out, so changing the story doesn't break the tests. The tests mock `journalAdapter` and check what the model hands to it. `Journal/tests/journalFlow.test.tsx` checks that the evidence really reaches the Journal.
+Like the desk, the tests can't see inside the canvas (see [Konva-Testing.md](Konva-Testing.md)), so they run `useNewsArticleModel()` directly with `renderHook`. The backend isn't running in frontend tests, so they mock `services/articles` with `tests/fakeArticleService.ts`, a small article that's graded the same way. Changing the real story doesn't break them. The tests mock `journalAdapter` and check what the model hands to it. `Journal/tests/journalFlow.test.tsx` checks that the evidence really reaches the Journal.
 
 ### What the tests can't check
 

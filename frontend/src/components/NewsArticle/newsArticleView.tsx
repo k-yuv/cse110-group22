@@ -51,6 +51,7 @@ export default function NewsArticle() {
     holdingHighlighter,
     highlightedIds,
     result,
+    submitting,
     evidenceAdded,
     message,
     canGoBack,
@@ -294,7 +295,7 @@ export default function NewsArticle() {
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {!result?.passed && (
-              <button type="button" onClick={onSubmit} style={BUTTON_STYLE}>
+              <button type="button" onClick={onSubmit} disabled={submitting} style={BUTTON_STYLE}>
                 {SUBMIT_LABEL}
               </button>
             )}

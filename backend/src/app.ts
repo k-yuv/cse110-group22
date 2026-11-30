@@ -5,6 +5,7 @@ import notesRouter from './features/notes/notes.router';
 import questionsRouter from './features/questions/questions.router';
 import aiImagesRouter from './features/aiImages/aiImages.router';
 import articleRouter from './features/article/article.router';
+import onlineArticlesRouter from './features/onlineArticles/onlineArticles.router';
 import { errorHandler } from './middleware/errorHandler';
 import { IMAGES_DIR, IMAGES_URL } from './utils/images';
 
@@ -82,6 +83,33 @@ export interface ArticleResult {
   ending: 'good' | 'bad';
 }
 
+// Matches the OnlineArticle schema in backend/openapi.yaml.
+export interface OnlineArticle {
+  id: string;
+  // The trusted source shown next to the newspaper. Everything in it is true.
+  transcript: { text: string };
+  // The newspaper's sentences. The player highlights whole sentences by id.
+  segments: { id: string; text: string }[];
+}
+
+// How an article is saved in backend/data/onlineArticles.json. Which sentences
+// are false, and the evidence a pass unlocks, are never sent with the article.
+export interface StoredOnlineArticle extends OnlineArticle {
+  falseSegmentIds: string[];
+  // Story evidence ids (see frontend Journal/storyEvidence.ts) sent on a pass.
+  evidenceIds: string[];
+}
+
+// Matches the HighlightResult schema in backend/openapi.yaml.
+export interface HighlightResult {
+  passed: boolean;
+  correctCount: number;
+  missedCount: number;
+  extraCount: number;
+  // Only sent when `passed` is true.
+  evidenceIds?: string[];
+}
+
 const app = express();
 
 app.use(express.json());
@@ -111,6 +139,7 @@ app.use('/api/notes', notesRouter);
 app.use('/api/chapters/:chapter/questions', questionsRouter);
 app.use('/api/ai-images', aiImagesRouter);
 app.use('/api/article', articleRouter);
+app.use('/api/online-articles', onlineArticlesRouter);
 
 // Must stay last: it only runs when something above passed along an error.
 app.use(errorHandler);

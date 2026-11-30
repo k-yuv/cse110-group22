@@ -1,0 +1,17 @@
+[
+  {
+    "id": "catnip-study",
+    "transcript": {
+      "text": "Study on new users of the Catnip finds that 92% of cats are much happier in week 1 of using Catnip. As use continues over time cats find themselves less happy yet more addicted. By week 4 cats are less happy than the control group where cats have never used Catnip. Users found it harder to relax over time."
+    },
+    "segments": [
+      { "id": "s1", "text": "New Study by UC Cat City tests use of Catnip in new users." },
+      { "id": "s2", "text": "The Study praises Catnip as a helpful way for cats to relax after a long day." },
+      { "id": "s3", "text": "Catnip has been very popular lately and perhaps this study tells us why." },
+      { "id": "s4", "text": "Study finds that over 90% of users are much happier on Catnip than those who aren't." },
+      { "id": "s5", "text": "As Catnip becomes more popular, we're very happy to hear of these positive benefits." }
+    ],
+    "falseSegmentIds": ["s2", "s4"],
+    "evidenceIds": ["ev-cnn-article", "ev-cnn-owner", "ev-ucc-study", "ev-cnn-omission", "ev-nicotine"]
+  }
+]
