@@ -107,7 +107,7 @@ Scoring is real (on the backend), and the questions and evidence are the real st
 
 - **The questions** live at the bottom of `services/article.ts`, under the `MOCK` comment, until there is a backend route for them. The bank has 9, in 5 sections (`ARTICLE_SECTIONS`), which together argue that cats are addicted to Big Drug Inc.'s catnip, the company knows it, and it hides it. Each time the page loads, `pickArticleSubjects()` asks one random question from each section, in order, so an article has at most `MAX_ARTICLE_QUESTIONS` (5) questions.
 - **The evidence in the Journal** is listed in `Journal/storyEvidence.ts`, grouped by the story event that gives it (`STORY_EVIDENCE`, matching the badges on Figma's Page Story). Only evidence that a built activity gives is listed (the news article, the CEO interview, and social media); the ratings and question bank only use that evidence, and a question without enough of it was removed or asks for fewer picks. Nothing fills the journal up front: each activity adds its own evidence when the player finishes it (news article on Add Evidence, interview on each Add to Journal, social media on Finish), and Create Article only unlocks once all three are done. `Journal/tests/journal.test.ts` checks the activities together give every piece.
-- **A journal saved by an older version** can still hold evidence the game no longer gives (it was seeded at startup before). Use the desk's reset button, or clear the `journal` key in localStorage.
+- **A journal saved by an older version** can still hold evidence the game no longer gives (it was seeded at startup before). Restart the frontend (which starts a new game, see [Desk-View.md](Desk-View.md#progress)), or clear the `journal` key in localStorage.
 
 ## Where the code is
 

@@ -47,6 +47,10 @@ Every position and size on the desk is a **fraction of the window**, not a pixel
 
 Which activities are done is saved in the browser (`localStorage`), so it survives a page refresh. This is a **mock**: there's no backend route for progress yet. When there is, only `services/progress.ts` needs to change.
 
+**Restarting the frontend starts a new game.** Each time `npm run dev` (or a build) starts, `vite.config.ts` gives that run a new session id (`__GAME_SESSION_ID__`). When the page loads, `startGameSession()` in `services/gameSession.ts` (called from `main.tsx`) compares it with the id saved under the `gameSession` key. If they differ, it wipes the saved game: progress, the journal, and whether the letter was read (`SAVED_GAME_KEYS`). Reloading the page or opening another tab during the same run keeps everything. A service that saves a new part of the game should add its key to `SAVED_GAME_KEYS`.
+
+For a deployed build, the id is fixed when it's built, so the game resets after each new build, not when a server restarts.
+
 ### Not built yet
 
 - The settings and help buttons from the mockup (issues #37 and #24).
