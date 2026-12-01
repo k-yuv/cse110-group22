@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { getArticleActivity, type ArticleActivity } from '../../services/articles';
+import {
+  getArticleActivity,
+  submitHighlights,
+  type ArticleActivity,
+  type HighlightResult,
+} from '../../services/articles';
 import { completeActivity } from '../../services/progress';
 import { ROUTES } from '../../routes';
-import { gradeHighlights, toggleHighlight, type GradeResult } from './newsArticleRules';
+import { toggleHighlight } from './newsArticleRules';
 import { addEvidence } from './journalAdapter';
 import { useBackConfirmationModel } from '../Back-Confirmation/backConfirmationModel';
+import { ADD_EVIDENCE_FIRST_MESSAGE, MESSAGE_SECONDS } from './newsArticleContent';
 
 function getWindowSize() {
   return { width: window.innerWidth, height: window.innerHeight };
@@ -20,7 +26,10 @@ export function useNewsArticleModel() {
   const [loading, setLoading] = useState(true);
   const [holdingHighlighter, setHoldingHighlighter] = useState(false);
   const [highlightedIds, setHighlightedIds] = useState<string[]>([]);
-  const [result, setResult] = useState<GradeResult | null>(null);
+  const [result, setResult] = useState<HighlightResult | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [evidenceAdded, setEvidenceAdded] = useState(false);
+  const [message, setMessage] = useState('');
 
   useEffect(() => {
     getArticleActivity()
@@ -39,52 +48,80 @@ export function useNewsArticleModel() {
     setHoldingHighlighter((holding) => !holding);
   }
 
-  // Sentences only react while the highlighter is held, and lock once passed.
-  // Changing a highlight clears the old result, since it no longer matches.
+  // Sentences only react while the highlighter is held, and lock while being
+  // graded and once passed. Changing a highlight clears the old result, since
+  // it no longer matches.
   function handleSentenceClick(id: string) {
-    if (!holdingHighlighter || result?.passed) return;
+    if (!holdingHighlighter || submitting || result?.passed) return;
     setHighlightedIds((ids) => toggleHighlight(ids, id));
     setResult(null);
   }
 
+  // The message clears itself after a few seconds.
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(''), MESSAGE_SECONDS * 1000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  // The backend grades the highlights. Once passed, the highlighter is put
+  // away for good. Nothing is saved yet: the player still has to add the
+  // evidence to the journal.
   async function handleSubmit() {
-    if (!activity) return;
-
-    const graded = gradeHighlights(highlightedIds, activity.answerKey);
-    if (!graded.passed) {
-      setResult(graded);
-      return;
-    }
-
-    // Stays unsubmitted if the evidence can't be saved, so the player can try
-    // again rather than losing it. Evidence already saved isn't added twice.
+    if (!activity || submitting) return;
     setError('');
-    const saved = await Promise.all(activity.answerKey.map((entry) => addEvidence(entry.evidence)));
+    setSubmitting(true);
+
+    try {
+      const graded = await submitHighlights(activity.id, highlightedIds);
+      setResult(graded);
+      if (graded.passed) setHoldingHighlighter(false);
+    } catch {
+      setError('Could not check your highlights');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // Saves the evidence, then the progress. If either fails, the button stays
+  // so the player can try again. Evidence already saved isn't added twice.
+  async function handleAddEvidence() {
+    if (!activity || !result?.passed) return;
+    setError('');
+
+    const saved = await Promise.all((result.evidenceIds ?? []).map((id) => addEvidence(id)));
     if (saved.includes(false)) {
       setError('Could not save evidence');
       return;
     }
 
-    // The level is done, so the highlighter is put away for good.
-    setResult(graded);
-    setHoldingHighlighter(false);
     try {
       await completeActivity('articles');
     } catch {
       setError('Could not save progress');
+      return;
     }
+
+    setEvidenceAdded(true);
+    setMessage('');
   }
 
+  // Continue only leaves once the evidence is in the journal.
   function handleContinue() {
+    if (!evidenceAdded) {
+      setMessage(ADD_EVIDENCE_FIRST_MESSAGE);
+      return;
+    }
     navigate(ROUTES.desk);
   }
 
-  // Leaving loses the highlights, so ask first, until the level is passed
-  // and saved.
+  // Leaving loses the highlights, so ask first. Once passed, the player can't
+  // leave at all until the evidence is added.
   const { onBack, confirmation } = useBackConfirmationModel({
     onLeave: () => navigate(ROUTES.desk),
     hasProgressToLose: !result?.passed,
   });
+  const canGoBack = !result?.passed || evidenceAdded;
 
   return {
     activity,
@@ -95,9 +132,14 @@ export function useNewsArticleModel() {
     holdingHighlighter,
     highlightedIds,
     result,
+    submitting,
+    evidenceAdded,
+    message,
+    canGoBack,
     onToggleHighlighter: handleToggleHighlighter,
     onSentenceClick: handleSentenceClick,
     onSubmit: handleSubmit,
+    onAddEvidence: handleAddEvidence,
     onContinue: handleContinue,
     onBack,
     backConfirmation: confirmation,

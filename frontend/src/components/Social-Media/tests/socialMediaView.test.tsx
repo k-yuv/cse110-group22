@@ -76,6 +76,7 @@ vi.mock('react-konva', async () => {
 });
 
 import SocialMedia from '../socialMediaView.tsx';
+import { FINISH_LABEL, HINT_TEXT } from '../socialMediaContent.tsx';
 
 // Provide routing context without changing browser history.
 function renderSocialMedia(ui: ReactElement) {
@@ -99,6 +100,15 @@ function shadow(id: string) {
 }
 
 describe('SocialMedia view', () => {
+    it('opens the hint from the hint button', async () => {
+        const user = userEvent.setup();
+        renderSocialMedia(<SocialMedia />);
+
+        await user.click(await screen.findByRole('button', { name: 'Open hint' }));
+
+        expect(screen.getByRole('dialog', { name: 'Hint' })).toHaveTextContent(HINT_TEXT);
+    });
+
     it('keeps the selected cloud glowing after hover ends and notifies the consumer', async () => {
         const user = userEvent.setup();
         const onSelectionChange = vi.fn();
@@ -176,5 +186,19 @@ describe('SocialMedia view', () => {
         expect(shadow('catnip-support-1').blur).toBe(0);
         expect(changed).toHaveBeenCalledTimes(2);
         expect(changed).toHaveBeenLastCalledWith(null);
+    });
+
+    it('shows Finish only while a thought is picked', async () => {
+        const user = userEvent.setup();
+        renderSocialMedia(<SocialMedia />);
+
+        expect(screen.queryByRole('button', { name: FINISH_LABEL })).not.toBeInTheDocument();
+
+        await user.click(screen.getByText('Gather Thoughts'));
+        await user.click(thought('catnip-support-1'));
+        expect(screen.getByRole('button', { name: FINISH_LABEL })).toBeInTheDocument();
+
+        await user.click(thought('catnip-support-1'));
+        expect(screen.queryByRole('button', { name: FINISH_LABEL })).not.toBeInTheDocument();
     });
 });

@@ -1,12 +1,14 @@
 import { Layer, Rect, Stage } from 'react-konva';
 import { useDeskModel } from './deskModel';        
 import { COLORS } from '../../theme';
-import { ACTIVITY_LABELS, CREATE_ARTICLE_LAYOUT, FOLDER_LAYOUT, LOADING_TEXT, MINIGAME_LAYOUT } from './deskContent';
+import { ACTIVITY_LABELS, CREATE_ARTICLE_LAYOUT, FOLDER_LAYOUT, HINT_TEXT, LOADING_TEXT, MINIGAME_LAYOUT } from './deskContent';
 import Folder from './parts/Folder';
 import MinigameEntry from './parts/MinigameEntry';
 import CreateArticleButton from './parts/CreateArticleButton';
 import SettingsButton from '../SettingsButton/SettingsButton';
+import HintButton from '../HintButton/HintButton';
 import Journal from '../Journal/journalView';
+import Letter from '../Letter/letterView';
 
 const FOLDERS = ['articles', 'social', 'interviews'] as const;
 
@@ -23,9 +25,6 @@ export default function Desk() {
     place,
     onOpenActivity,
     onCreateArticle,
-    hasNextLevel,
-    onCompleteNextLevel,
-    onResetProgress,
   } = useDeskModel();
 
   if (loading) return <p>{LOADING_TEXT}</p>;
@@ -76,19 +75,10 @@ export default function Desk() {
       <Journal placement="desk" />
 
       <SettingsButton />
+      <HintButton hint={HINT_TEXT} />
 
-      {/* TEMPORARY: dev-only buttons for testing level progression. Never
-          shown in production builds. Remove with the handlers in deskModel. */}
-      {import.meta.env.DEV && (
-        <div style={{ position: 'absolute', left: 16, bottom: 16, display: 'flex', gap: 8 }}>
-          <button type="button" onClick={onCompleteNextLevel} disabled={!hasNextLevel}>
-            Dev: complete next level
-          </button>
-          <button type="button" onClick={onResetProgress}>
-            Dev: reset progress
-          </button>
-        </div>
-      )}
+      {/* Opens over everything the first time the player reaches the desk. */}
+      <Letter />
     </main>
   );
 }

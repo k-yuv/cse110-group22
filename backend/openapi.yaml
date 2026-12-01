@@ -95,6 +95,42 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
+  /api/ai-images:
+    get:
+      summary: List every image in the AI image guessing minigame
+      responses:
+        '200':
+          description: All images, in the order they should be shown (without whether each is AI)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AiImage'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /api/ai-images/{id}/answers:
+    parameters:
+      - $ref: '#/components/parameters/AiImageId'
+    post:
+      summary: Guess whether an image is AI-generated and find out if the guess is correct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAiAnswer'
+      responses:
+        '200':
+          description: Whether the guess is correct
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerResult'
+        default:
+          $ref: '#/components/responses/Error'
+
   /api/article/answers:
     post:
       summary: Submit the evidence picked for every article question and find out which ending it earns
@@ -114,8 +150,62 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
+  /api/online-articles/{id}:
+    parameters:
+      - $ref: '#/components/parameters/OnlineArticleId'
+    get:
+      summary: Get one Online Articles activity (without which sentences are false)
+      responses:
+        '200':
+          description: The trusted transcript and the newspaper's sentences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnlineArticle'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /api/online-articles/{id}/answers:
+    parameters:
+      - $ref: '#/components/parameters/OnlineArticleId'
+    post:
+      summary: Submit the highlighted sentences and find out if they are exactly the false ones
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewHighlights'
+      responses:
+        '200':
+          description: How many false sentences were found, missed, and wrongly highlighted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HighlightResult'
+        default:
+          $ref: '#/components/responses/Error'
+
 components:
   parameters:
+    OnlineArticleId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+
+    AiImageId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+
     Chapter:
       name: chapter
       in: path
@@ -175,13 +265,38 @@ components:
             minLength: 1
             maxLength: 200
 
+    AiImage:
+      type: object
+      required: [id, src, alt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+        src:
+          description: URL to load the picture from, e.g. /api/images/cat.jpg
+          type: string
+          minLength: 1
+        alt:
+          description: Text description of the picture, for screen readers
+          type: string
+
+    NewAiAnswer:
+      type: object
+      required: [isAi]
+      additionalProperties: false
+      properties:
+        isAi:
+          description: The player's guess. true means "this image is AI-generated"
+          type: boolean
+
     NewArticleAnswers:
       type: object
       required: [answers]
       additionalProperties: false
       properties:
         answers:
-          description: 'Subject (question) id → the evidence ids picked for it, e.g. {"subject-cause": ["ev-marshal", "ev-foreman"]}'
+          description: 'Subject (question) id → the evidence ids picked for it, e.g. {"subject-quitting": ["ev-avogato-post", "ev-withdrawal-posts"]}'
           type: object
           additionalProperties:
             type: array
@@ -199,6 +314,76 @@ components:
         ending:
           type: string
           enum: [good, bad]
+
+    OnlineArticle:
+      type: object
+      required: [id, transcript, segments]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+        transcript:
+          description: The trusted source. Everything in it is true.
+          type: object
+          required: [text]
+          additionalProperties: false
+          properties:
+            text:
+              type: string
+        segments:
+          description: The newspaper's sentences, in order
+          type: array
+          items:
+            type: object
+            required: [id, text]
+            additionalProperties: false
+            properties:
+              id:
+                type: string
+                minLength: 1
+              text:
+                type: string
+
+    NewHighlights:
+      type: object
+      required: [highlightedIds]
+      additionalProperties: false
+      properties:
+        highlightedIds:
+          description: Ids of the sentences the player highlighted
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+
+    HighlightResult:
+      type: object
+      required: [passed, correctCount, missedCount, extraCount]
+      additionalProperties: false
+      properties:
+        passed:
+          description: True when exactly the false sentences were highlighted
+          type: boolean
+        correctCount:
+          description: False sentences the player highlighted
+          type: integer
+          minimum: 0
+        missedCount:
+          description: False sentences the player did not highlight
+          type: integer
+          minimum: 0
+        extraCount:
+          description: True sentences the player highlighted
+          type: integer
+          minimum: 0
+        evidenceIds:
+          description: Only sent on a pass. The story evidence the player adds to the journal.
+          type: array
+          items:
+            type: string
 
     Note:
       type: object

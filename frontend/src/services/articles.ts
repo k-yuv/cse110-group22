@@ -1,9 +1,15 @@
-// The data for one Articles activity. Mock until the backend has an
-// articles route: see getArticleActivity below
+// Talks to the Online Articles routes on the backend (see backend/openapi.yaml
+// and internal-docs/Online-Articles.md). The backend never says which
+// sentences are false: the highlights are sent on submit, and the backend
+// only says how many were right, and on a pass, which evidence was found.
 
-// The trusted source shown on the left. Everything here is true
+// The article the Online Articles activity shows. Its content lives in
+// backend/seed/onlineArticles.json.
+export const ONLINE_ARTICLE_ID = 'catnip-study';
+
+// The trusted source shown on the left (the research study). Everything here
+// is true.
 export interface Transcript {
-  speaker: string;
   text: string;
 }
 
@@ -13,54 +19,45 @@ export interface ArticleSegment {
   text: string;
 }
 
-// A sentence that is misinformation
-export interface AnswerKeyEntry {
-  segmentId: string;
-  evidence: { id: string; toolName: string; toolDescription: string };
-}
-
 export interface ArticleActivity {
+  id: string;
   transcript: Transcript;
   segments: ArticleSegment[];
-  answerKey: AnswerKeyEntry[];
 }
 
-// MOCK: placeholder story until the team writes the real one. Sentences s2
-// and s4 don't match what the CEO actually said.
-const MOCK_ACTIVITY: ArticleActivity = {
-  transcript: {
-    speaker: 'Big Drug Inc. CEO',
-    text: "As many of you know, our best product is none other than our catnip. That's why we're taking the next step forward and releasing catnip Deluxe!",
-  },
-  segments: [
-    { id: 's1', text: 'The CEO of Big Drug Inc. spoke on stage today.' },
-    { id: 's2', text: "The CEO said catnip is the company's worst product." },
-    { id: 's3', text: 'The company is releasing a new catnip Deluxe.' },
-    { id: 's4', text: 'The CEO promised catnip Deluxe will be free.' },
-    { id: 's5', text: 'The CEO called it the next step forward.' },
-  ],
-  answerKey: [
-    {
-      segmentId: 's2',
-      evidence: {
-        id: 'article-best-product',
-        toolName: 'CEO speech: best product',
-        toolDescription: 'The CEO called catnip their best product, not their worst.',
-      },
-    },
-    {
-      segmentId: 's4',
-      evidence: {
-        id: 'article-not-free',
-        toolName: 'CEO speech: not free',
-        toolDescription: 'The CEO never said catnip Deluxe would be free.',
-      },
-    },
-  ],
-};
+export interface HighlightResult {
+  passed: boolean;
+  // False sentences highlighted, false sentences missed, and true sentences
+  // highlighted.
+  correctCount: number;
+  missedCount: number;
+  extraCount: number;
+  // Only on a pass: the story evidence (see Journal/storyEvidence.ts) the
+  // player adds to the journal.
+  evidenceIds?: string[];
+}
 
-// Async like a real fetch would be, so the model already handles loading and
-// errors. Only this function changes when the backend route exists.
-export async function getArticleActivity(): Promise<ArticleActivity> {
-  return MOCK_ACTIVITY;
+export async function getArticleActivity(id: string = ONLINE_ARTICLE_ID): Promise<ArticleActivity> {
+  const response = await fetch(`/api/online-articles/${encodeURIComponent(id)}`);
+
+  if (!response.ok) {
+    throw new Error('Failed to fetch article');
+  }
+
+  return response.json();
+}
+
+// Sends the ids of every highlighted sentence to be graded.
+export async function submitHighlights(id: string, highlightedIds: string[]): Promise<HighlightResult> {
+  const response = await fetch(`/api/online-articles/${encodeURIComponent(id)}/answers`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ highlightedIds }),
+  });
+
+  if (!response.ok) {
+    throw new Error('Failed to submit highlights');
+  }
+
+  return response.json();
 }

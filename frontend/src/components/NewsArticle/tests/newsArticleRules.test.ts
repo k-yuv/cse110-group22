@@ -1,40 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getResultMessage, gradeHighlights, toggleHighlight } from '../newsArticleRules';
-import type { AnswerKeyEntry } from '../../../services/articles';
-
-// Sentences s2 and s4 are the misinformation. Grading only looks at ids, so
-// the evidence is left blank.
-const ANSWER_KEY: AnswerKeyEntry[] = ['s2', 's4'].map((segmentId) => ({
-  segmentId,
-  evidence: { id: segmentId, toolName: '', toolDescription: '' },
-}));
-
-describe('gradeHighlights', () => {
-  it.each([
-    {
-      name: 'exact',
-      highlighted: ['s2', 's4'],
-      expected: { correct: ['s2', 's4'], missed: [], extra: [], passed: true },
-    },
-    {
-      name: 'partial',
-      highlighted: ['s2'],
-      expected: { correct: ['s2'], missed: ['s4'], extra: [], passed: false },
-    },
-    {
-      name: 'extra',
-      highlighted: ['s2', 's4', 's1'],
-      expected: { correct: ['s2', 's4'], missed: [], extra: ['s1'], passed: false },
-    },
-    {
-      name: 'empty',
-      highlighted: [],
-      expected: { correct: [], missed: ['s2', 's4'], extra: [], passed: false },
-    },
-  ])('grades $name highlights', ({ highlighted, expected }) => {
-    expect(gradeHighlights(highlighted, ANSWER_KEY)).toEqual(expected);
-  });
-});
+import { getResultMessage, toggleHighlight } from '../newsArticleRules';
 
 describe('toggleHighlight', () => {
   it('adds a sentence that is not highlighted', () => {
@@ -54,17 +19,21 @@ describe('toggleHighlight', () => {
 
 describe('getResultMessage', () => {
   it('says how many false sentences were found, and whether any true ones were highlighted', () => {
-    const partial = getResultMessage(gradeHighlights(['s2'], ANSWER_KEY));
-    const withExtra = getResultMessage(gradeHighlights(['s2', 's1'], ANSWER_KEY));
+    const partial = getResultMessage({ passed: false, correctCount: 1, missedCount: 1, extraCount: 0 });
+    const withExtra = getResultMessage({ passed: false, correctCount: 1, missedCount: 1, extraCount: 1 });
 
-    expect(partial).toContain('1 of 2');
+    expect(partial).toBe('You found 1 of 2 false sentences.');
     expect(withExtra).toContain('1 of 2');
     expect(withExtra).not.toBe(partial);
   });
 
+  it('counts every false sentence when none were found', () => {
+    expect(getResultMessage({ passed: false, correctCount: 0, missedCount: 3, extraCount: 0 })).toContain('0 of 3');
+  });
+
   it('gives a different message when the player passes', () => {
-    const passed = getResultMessage(gradeHighlights(['s2', 's4'], ANSWER_KEY));
-    const failed = getResultMessage(gradeHighlights([], ANSWER_KEY));
+    const passed = getResultMessage({ passed: true, correctCount: 2, missedCount: 0, extraCount: 0, evidenceIds: [] });
+    const failed = getResultMessage({ passed: false, correctCount: 0, missedCount: 2, extraCount: 0 });
 
     expect(passed).not.toBe(failed);
     expect(passed).not.toContain('of 2');
