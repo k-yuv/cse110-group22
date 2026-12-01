@@ -1,5 +1,8 @@
 # MCQ Component
 
+> [!WARNING]
+> **The backend routes this component calls no longer exist.** `/api/chapters/:chapter/questions/...` and `backend/data/questions.json` were turned into the Social Media chapter's routes (see [Social-Media.md](Social-Media.md)). The component and `frontend/src/services/questions.ts` are kept as a sample, and their tests still pass because they mock the service, but in the running app the card will fail to load its question. The backend sections below describe the old routes.
+
 The MCQ component is a reusable multiple-choice question card. It loads a question from the backend, lets the player pick one of four answers, and asks the backend whether it's right. The correct answer never reaches the browser. This doc explains what it does, where its frontend and backend code live, and how it's tested.
 
 ## What it does

@@ -6,8 +6,8 @@ import { seedData } from '../utils/seed';
 // During tests, data files live in backend/data/test/ (DATA_DIR is set in
 // vitest.config.mts), so seeding here never touches real data.
 const SEED_DIR = path.join(__dirname, '../../seed');
-const SEED_FILE = path.join(SEED_DIR, 'questions.json');
-const DATA_FILE = path.join(process.env.DATA_DIR!, 'questions.json');
+const SEED_FILE = path.join(SEED_DIR, 'socialMediaThoughts.json');
+const DATA_FILE = path.join(process.env.DATA_DIR!, 'socialMediaThoughts.json');
 
 // seedData() reads every file in seed/, so clear all of their data files
 // (other test files may have left bad JSON in them).
@@ -43,7 +43,7 @@ describe('seedData', () => {
   });
 
   it('leaves existing data alone', async () => {
-    const existing = [{ chapter: 5, number: 5, content: 'already here' }];
+    const existing = [{ levelId: 'mine', postId: 'already-here', thoughts: [] }];
     await fs.writeFile(DATA_FILE, JSON.stringify(existing));
 
     await seedData();

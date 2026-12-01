@@ -7,7 +7,7 @@ import Journal from '../Journal/journalView';
 import { visuallyHidden } from '../../helpers';
 import {
     BACK_BUTTON_SIZE, COLORS, DEFAULT_LEVEL, DONE_LABEL, HINT_TEXT, LAYOUT, NEXT_LABEL,
-    PAGE_TITLE, PROGRESS_LABEL, SCENE,
+    PAGE_TITLE, PROGRESS_LABEL, RETRY_LABEL, SCENE,
     type SocialLevelId,
 } from './socialMediaContent.tsx';
 import type { SocialThoughtSelection } from './socialMediaSelection.ts';
@@ -34,7 +34,7 @@ interface Props {
 export default function SocialMedia({ levelId = DEFAULT_LEVEL, onSelectionChange }: Props) {
     const {
         width, height, scale, originX, originY, sizeUnit,
-        post, selection, selectThought, feedback, wrongCount,
+        post, thoughts, loadFailed, onRetryLoad, selection, selectThought, feedback, wrongCount,
         completedPosts, totalPosts, canAdvance, isDone, onAdvance, error,
         onBackToDesk, backConfirmation,
     } = useSocialMediaModel(levelId, onSelectionChange);
@@ -63,7 +63,7 @@ export default function SocialMedia({ levelId = DEFAULT_LEVEL, onSelectionChange
                 </Layer>
                 <Layer>
                     <Group {...sceneTransform}>
-                        {post.thoughts.map((thought, index) => (
+                        {thoughts.map((thought, index) => (
                             <ThoughtBubble
                                 key={thought.id}
                                 id={thought.id}
@@ -72,7 +72,7 @@ export default function SocialMedia({ levelId = DEFAULT_LEVEL, onSelectionChange
                                 correct={solvedId === thought.id}
                                 shakeKey={wrongCount}
                                 fadeInDelay={index * THOUGHT_STAGGER}
-                                onSelect={() => selectThought(thought.id)}
+                                onSelect={() => void selectThought(thought.id)}
                             />
                         ))}
                         {feedback && (
@@ -87,8 +87,8 @@ export default function SocialMedia({ levelId = DEFAULT_LEVEL, onSelectionChange
             <div style={visuallyHidden}>
                 <fieldset>
                     <legend>Is this post reliable?</legend>
-                    {post.thoughts.map((thought) => (
-                        <button key={thought.id} type="button" onClick={() => selectThought(thought.id)}
+                    {thoughts.map((thought) => (
+                        <button key={thought.id} type="button" onClick={() => void selectThought(thought.id)}
                                 aria-pressed={selection?.thoughtId === thought.id}>
                             {thought.text}
                         </button>
@@ -112,9 +112,12 @@ export default function SocialMedia({ levelId = DEFAULT_LEVEL, onSelectionChange
             />
 
             {error && (
-                <p role="alert" style={{ position: 'absolute', right: 24, bottom: 24, zIndex: 10 }}>
-                    {error}
-                </p>
+                <div style={{ position: 'absolute', right: 24, bottom: 24, zIndex: 10, display: 'flex', gap: 12, alignItems: 'center' }}>
+                    <p role="alert" style={{ margin: 0 }}>{error}</p>
+                    {loadFailed && (
+                        <button type="button" onClick={onRetryLoad}>{RETRY_LABEL}</button>
+                    )}
+                </div>
             )}
 
             <BackConfirmation activityName={PAGE_TITLE} {...backConfirmation} />

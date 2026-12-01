@@ -57,41 +57,45 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
-  /api/chapters/{chapter}/questions/{number}:
+  /api/social-media/{levelId}/posts/{postId}/thoughts:
     parameters:
-      - $ref: '#/components/parameters/Chapter'
-      - $ref: '#/components/parameters/QuestionNumber'
+      - $ref: '#/components/parameters/SocialLevelId'
+      - $ref: '#/components/parameters/SocialPostId'
     get:
-      summary: Get one question by chapter and question number
+      summary: Get the four thoughts (answers) for one Social Media post, without which is correct
       responses:
         '200':
-          description: The question and its 4 choices (without the correct choice)
+          description: The post's four thoughts, in the order they're shown
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Question'
+                type: array
+                minItems: 4
+                maxItems: 4
+                items:
+                  $ref: '#/components/schemas/SocialThought'
         default:
           $ref: '#/components/responses/Error'
 
-  /api/chapters/{chapter}/questions/{number}/answers:
+  /api/social-media/{levelId}/posts/{postId}/answers:
     parameters:
-      - $ref: '#/components/parameters/Chapter'
-      - $ref: '#/components/parameters/QuestionNumber'
+      - $ref: '#/components/parameters/SocialLevelId'
+      - $ref: '#/components/parameters/SocialPostId'
     post:
-      summary: Submit one of a question's 4 choices and find out if it's correct
+      summary: Pick one of a post's thoughts and find out if it's correct, and why
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NewAnswer'
+              $ref: '#/components/schemas/NewSocialAnswer'
       responses:
         '200':
-          description: Whether the answer is correct
+          description: Whether the thought is correct, and feedback explaining why
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AnswerResult'
+                $ref: '#/components/schemas/SocialThoughtResult'
         default:
           $ref: '#/components/responses/Error'
 
@@ -161,32 +165,34 @@ components:
         minLength: 1
         maxLength: 100
 
-    Chapter:
-      name: chapter
+    SocialLevelId:
+      name: levelId
       in: path
       required: true
       schema:
-        type: integer
-        minimum: 1
-    QuestionNumber:
-      name: number
+        type: string
+        minLength: 1
+        maxLength: 100
+    SocialPostId:
+      name: postId
       in: path
       required: true
       schema:
-        type: integer
-        minimum: 1
+        type: string
+        minLength: 1
+        maxLength: 100
 
   schemas:
-    NewAnswer:
+    NewSocialAnswer:
       type: object
-      required: [choice]
+      required: [thoughtId]
       additionalProperties: false
       properties:
-        choice:
-          description: Position (0-3) in the question's `choices` of the picked answer
-          type: integer
-          minimum: 0
-          maximum: 3
+        thoughtId:
+          description: Id of the thought the player picked
+          type: string
+          minLength: 1
+          maxLength: 100
 
     AnswerResult:
       type: object
@@ -196,29 +202,30 @@ components:
         correct:
           type: boolean
 
-    Question:
+    SocialThought:
       type: object
-      required: [chapter, number, content, choices]
+      required: [id, text]
       additionalProperties: false
       properties:
-        chapter:
-          type: integer
-          minimum: 1
-        number:
-          type: integer
-          minimum: 1
-        content:
+        id:
           type: string
-          maxLength: 500
-        choices:
-          description: The 4 answer choices, referred to by position (0-3)
-          type: array
-          minItems: 4
-          maxItems: 4
-          items:
-            type: string
-            minLength: 1
-            maxLength: 200
+          minLength: 1
+        text:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    SocialThoughtResult:
+      type: object
+      required: [correct, feedback]
+      additionalProperties: false
+      properties:
+        correct:
+          type: boolean
+        feedback:
+          description: Explains why the thought is right or wrong
+          type: string
+          minLength: 1
 
     AiImage:
       type: object

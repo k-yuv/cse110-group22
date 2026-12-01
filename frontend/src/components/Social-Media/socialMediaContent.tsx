@@ -6,6 +6,9 @@ export const HINT_TEXT =
   'Decide whether each social media post is reliable. Pick the thought that best explains why, ' +
   'then press Next to review the next post.';
 export const SAVE_ERROR = 'Could not save social media progress';
+export const LOAD_ERROR = 'Could not load the thoughts';
+export const CHECK_ERROR = 'Could not check your answer';
+export const RETRY_LABEL = 'Try again';
 
 export const SCENE = { width: 1280, height: 854 } as const;
 
@@ -55,15 +58,6 @@ export const LAYOUT = {
 
 export const NAV_ITEMS = ['Home', 'Notifications', 'Messages', 'Profile'] as const;
 
-export interface ThoughtOption {
-    /* MCQ metadata for answers */
-    id: string;
-    // Answer
-    text: string;
-    correct: boolean;
-    feedback: string;
-}
-
 export const BACK_BUTTON_SIZE = 0.047;
 
 export interface SocialPost {
@@ -73,7 +67,6 @@ export interface SocialPost {
     author: string;
     preview: string;
     transcript: readonly string[];
-    thoughts: readonly [ThoughtOption, ThoughtOption, ThoughtOption, ThoughtOption];
     evidenceIds: readonly string[];
 }
 
@@ -82,7 +75,10 @@ export interface SocialLevel {
     posts: readonly SocialPost[];
 }
 
-// Each level supplies its own posts and four answer options; with one correct thought
+// Each level supplies its own posts. Each post's four thoughts (answers), which
+// one is correct and the feedback live in the backend
+// (backend/seed/socialMediaThoughts.json), keyed by level id and post id, so
+// these ids must match it. Load them with services/socialMedia.ts.
 export const SOCIAL_LEVELS = {
     catnip: {
         id: 'catnip',
@@ -100,32 +96,6 @@ export const SOCIAL_LEVELS = {
                     "Go to your local cat mart and find the ones sold by @bigdruginc before they sell out. They're just SO good!",
                     'If you liked this video, make sure to drop a like and watch my next video!',
                 ],
-                thoughts: [
-                    {
-                        id: 'catnip-yes-studies',
-                        text: 'Yes. 97% of cats prefer it, so it must be good.',
-                        correct: false,
-                        feedback: "Those studies can't be named or found. A statistic with no source isn't evidence.",
-                    },
-                    {
-                        id: 'catnip-yes-tried',
-                        text: "Yes. They've tried every brand, so they know best.",
-                        correct: false,
-                        feedback: 'Personal experience is not proof, especially from someone with a reason to sell.',
-                    },
-                    {
-                        id: 'catnip-no-sponsored',
-                        text: 'No. They push one brand with no #sponsored tag.',
-                        correct: true,
-                        feedback: "Right! Promoting @bigdruginc without disclosing it is a classic hidden ad. That's worth noting.",
-                    },
-                    {
-                        id: 'catnip-no-cats',
-                        text: 'No. Influencers never actually own cats.',
-                        correct: false,
-                        feedback: "That's an assumption, not a reason. Look at what the post claims and who benefits.",
-                    },
-                ],
             },
             {
                 id: 'catnip-cnn-share',
@@ -141,32 +111,6 @@ export const SOCIAL_LEVELS = {
                     'Catnip from @bigdruginc, proud parent company of Cat News Network, is available now.',
                     '#SelfCare #CatWellness #Breaking',
                 ],
-                thoughts: [
-                    {
-                        id: 'cnn-yes-news',
-                        text: "Yes. It's a big news network, so it must be true.",
-                        correct: false,
-                        feedback: 'A big name is not a guarantee. Check who owns the outlet and what it leaves out.',
-                    },
-                    {
-                        id: 'cnn-no-owner',
-                        text: 'No. Big Drug Inc. owns the network selling it.',
-                        correct: true,
-                        feedback: 'Exactly! The network is reporting on its own parent company. That conflict of interest matters.',
-                    },
-                    {
-                        id: 'cnn-yes-study',
-                        text: 'Yes. It cites a real university study.',
-                        correct: false,
-                        feedback: 'Citing a study is a start, but the post only shares the part that helps sales.',
-                    },
-                    {
-                        id: 'cnn-no-hashtags',
-                        text: 'No. Real news never uses hashtags.',
-                        correct: false,
-                        feedback: 'Plenty of trustworthy outlets use hashtags. Look at the source, not the styling.',
-                    },
-                ],
             },
             {
                 id: 'catnip-researcher',
@@ -181,32 +125,6 @@ export const SOCIAL_LEVELS = {
                     'In week 1, 92% of cats were much happier. But by week 4 they were LESS happy than cats who never took it.',
                     'The full paper and data are linked in my bio and free to read. Our funding sources are listed on page 2.',
                     'Please read the whole study before you share it!',
-                ],
-                thoughts: [
-                    {
-                        id: 'study-no-negative',
-                        text: 'No. It makes catnip sound bad, so it must be biased.',
-                        correct: false,
-                        feedback: "Disliking a result doesn't make it biased. This post shows its full data and funding.",
-                    },
-                    {
-                        id: 'study-no-doctor',
-                        text: "No. Anyone can call themselves a doctor online.",
-                        correct: false,
-                        feedback: 'Fair to be careful, but here the full paper, data and funding are public for you to check.',
-                    },
-                    {
-                        id: 'study-yes-title',
-                        text: "Yes. A doctor said it, so it can't be wrong.",
-                        correct: false,
-                        feedback: "A title alone isn't proof. What makes this reliable is the open data and funding.",
-                    },
-                    {
-                        id: 'study-yes-data',
-                        text: 'Yes. The researcher shares the full data and funding.',
-                        correct: true,
-                        feedback: 'Correct! Open data, the full results and disclosed funding make this a reliable source.',
-                    },
                 ],
             },
         ],
