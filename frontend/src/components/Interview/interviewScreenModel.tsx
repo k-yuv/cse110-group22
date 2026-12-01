@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { completeActivity } from '../../services/progress';
 import { ROUTES } from '../../routes';
+import { getInterview } from '../../services/interviews';
 import { InterviewController } from './InterviewController';
+import { InterviewModel } from './InterviewModel';
 import { useBackConfirmationModel } from '../Back-Confirmation/backConfirmationModel';
 import { addEvidence } from '../NewsArticle/journalAdapter';
 
 export const ADD_EVIDENCE_ERROR = 'Could not add evidence to journal';
+export const LOAD_ERROR = 'Could not load the interview';
 
 function getWindowSize() {
   return { width: window.innerWidth, height: window.innerHeight };
@@ -14,13 +17,40 @@ function getWindowSize() {
 
 export function useInterviewModel() {
   const navigate = useNavigate();
-  const [controller] = useState(() => new InterviewController());
+  // Null until the interview's questions load from the backend.
+  const [controller, setController] = useState<InterviewController | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Bumped by Try again to load the interview again.
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [, refresh] = useState(0);
   const [size, setSize] = useState(getWindowSize);
   const [error, setError] = useState('');
   const [finishing, setFinishing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const state = controller.model.getState();
+  const state = controller?.model.getState() ?? { questions: [] };
+
+  // A response that arrives after the screen is closed is ignored.
+  useEffect(() => {
+    let current = true;
+    getInterview()
+      .then((interview) => {
+        if (current) setController(new InterviewController(new InterviewModel(interview.questions)));
+      })
+      .catch(() => {
+        if (!current) return;
+        setLoadFailed(true);
+        setError(LOAD_ERROR);
+      });
+    return () => {
+      current = false;
+    };
+  }, [loadAttempt]);
+
+  function retryLoad() {
+    setLoadFailed(false);
+    setError('');
+    setLoadAttempt((attempt) => attempt + 1);
+  }
 
   useEffect(() => {
     const handleResize = () => setSize(getWindowSize());
@@ -28,8 +58,9 @@ export function useInterviewModel() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  function update(action: () => void) {
-    action();
+  function update(action: (loaded: InterviewController) => void) {
+    if (!controller) return;
+    action(controller);
     refresh((value) => value + 1);
   }
 
@@ -43,7 +74,7 @@ export function useInterviewModel() {
 
     try {
       if (await addEvidence(question.evidenceId)) {
-        update(() => controller.completeCurrentQuestion());
+        update((loaded) => loaded.completeCurrentQuestion());
       } else {
         setError(ADD_EVIDENCE_ERROR);
       }
@@ -75,13 +106,17 @@ export function useInterviewModel() {
     questions: state.questions,
     question: state.question,
     choice: state.choice,
-    complete: state.questions.length === 0,
+    loading: !controller && !loadFailed,
+    loadFailed,
+    // Only once loaded: before that there are no questions, but nothing's been asked.
+    complete: controller !== null && state.questions.length === 0,
     windowWidth: size.width,
     windowHeight: size.height,
     error,
     finishing,
-    onSelectQuestion: (id: string) => update(() => controller.selectQuestion(id)),
-    onSelectChoice: (id: string) => update(() => controller.selectChoice(id)),
+    onSelectQuestion: (id: string) => update((loaded) => loaded.selectQuestion(id)),
+    onSelectChoice: (id: string) => update((loaded) => loaded.selectChoice(id)),
+    onRetryLoad: retryLoad,
     onAddToJournal: addToJournal,
     onFinishInterview: finishInterview,
     onBack,

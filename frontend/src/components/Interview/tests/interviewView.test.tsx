@@ -4,11 +4,12 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import Interview, { HINT_TEXT } from '../InterviewView';
-import { INTERVIEW_QUESTIONS } from '../InterviewModel';
+import Interview, { HINT_TEXT, LOADING_TEXT, RETRY_LABEL } from '../InterviewView';
+import { INTERVIEW_QUESTIONS } from './fakeInterviewService';
+import { getInterview } from '../../../services/interviews';
 import * as progress from '../../../services/progress';
 import { addEvidence } from '../../NewsArticle/journalAdapter';
-import { ADD_EVIDENCE_ERROR } from '../interviewScreenModel';
+import { ADD_EVIDENCE_ERROR, LOAD_ERROR } from '../interviewScreenModel';
 import { ALL_STORY_EVIDENCE } from '../../Journal/storyEvidence';
 import { BACK_BUTTON_LABEL } from '../../Back-Button/backButtonView';
 import { GO_BACK_LABEL, STAY_LABEL } from '../../Back-Confirmation/backConfirmationContent';
@@ -64,6 +65,21 @@ vi.mock('../../../services/progress', () => ({
 
 vi.mock('../../NewsArticle/journalAdapter', () => ({ addEvidence: vi.fn() }));
 
+// A fake interview backend (see fakeInterviewService.ts), except a single test
+// can make it fail with mockRejectedValueOnce.
+vi.mock('../../../services/interviews', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/interviews')>();
+  const fake = await import('./fakeInterviewService');
+  return { ...actual, getInterview: vi.fn(fake.fakeGetInterview) };
+});
+
+const OPENING_PROMPT = 'Let\'s interview the CEO of Big Drug Inc! Select a question to ask.';
+
+// The questions show once the interview has loaded.
+function findQuestion(index: number) {
+  return screen.findByRole('button', { name: INTERVIEW_QUESTIONS[index].label });
+}
+
 function renderInterview() {
   return render(
     <MemoryRouter initialEntries={['/interview']}>
@@ -91,10 +107,37 @@ describe('Interview view', () => {
     expect(screen.getByRole('dialog', { name: 'Hint' })).toHaveTextContent(HINT_TEXT);
   });
 
-  it('shows the opening prompt and all questions', () => {
+  it('shows a loading message, then the questions from the backend', async () => {
     renderInterview();
 
-    expect(screen.getByText('Let\'s interview the CEO of Big Drug Inc! Select a question to ask.')).toBeInTheDocument();
+    expect(screen.getByText(LOADING_TEXT)).toBeInTheDocument();
+    expect(screen.queryByText('Finish Interview')).not.toBeInTheDocument();
+
+    expect(await findQuestion(0)).toBeInTheDocument();
+    expect(screen.queryByText(LOADING_TEXT)).not.toBeInTheDocument();
+    expect(getInterview).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an error with Try again if the interview cannot load, which loads it', async () => {
+    vi.mocked(getInterview).mockRejectedValueOnce(new Error('offline'));
+    const user = userEvent.setup();
+    renderInterview();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(LOAD_ERROR);
+    expect(screen.queryByText(OPENING_PROMPT)).not.toBeInTheDocument();
+    expect(screen.queryByText('Finish Interview')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: RETRY_LABEL }));
+
+    expect(await findQuestion(0)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: RETRY_LABEL })).not.toBeInTheDocument();
+  });
+
+  it('shows the opening prompt and all questions', async () => {
+    renderInterview();
+
+    expect(await screen.findByText(OPENING_PROMPT)).toBeInTheDocument();
     for (const question of INTERVIEW_QUESTIONS) {
       expect(screen.getByRole('button', { name: question.label })).toBeInTheDocument();
     }
@@ -116,6 +159,7 @@ describe('Interview view', () => {
   it('confirms before returning to the desk', async () => {
     const user = userEvent.setup();
     renderInterview();
+    await findQuestion(0);
 
     await user.click(screen.getByRole('button', { name: BACK_BUTTON_LABEL }));
     expect(screen.getByRole('alertdialog')).toHaveTextContent('You will lose all your progress on the interview');
@@ -134,7 +178,7 @@ describe('Interview view', () => {
     const user = userEvent.setup();
     renderInterview();
 
-    await user.click(screen.getByRole('button', { name: INTERVIEW_QUESTIONS[0].label }));
+    await user.click(await findQuestion(0));
 
     expect(screen.getByText('Our catnip is perfectly safe.')).toBeInTheDocument();
     expect(screen.getByText('Choose your follow-up wisely! You can only ask one.')).toBeInTheDocument();
@@ -146,7 +190,7 @@ describe('Interview view', () => {
     const user = userEvent.setup();
     renderInterview();
 
-    await user.click(screen.getByRole('button', { name: INTERVIEW_QUESTIONS[0].label }));
+    await user.click(await findQuestion(0));
     await user.click(screen.getByRole('button', { name: INTERVIEW_QUESTIONS[0].choices[0].label }));
 
     expect(screen.getByText("I haven't shared any data to support that claim.")).toBeInTheDocument();
@@ -162,6 +206,7 @@ describe('Interview view', () => {
   it('returns to the desk and marks the interview complete', async () => {
     const user = userEvent.setup();
     renderInterview();
+    await findQuestion(0);
 
     for (const question of INTERVIEW_QUESTIONS) {
       await user.click(screen.getByRole('button', { name: question.label }));
@@ -177,7 +222,7 @@ describe('Interview view', () => {
     expect(await screen.findByText('Desk view')).toBeInTheDocument();
   });
 
-  it('gives every question evidence that exists in the story evidence', () => {
+  it('gives every question in the fake interview evidence that exists in the story evidence', () => {
     const ids = new Set(ALL_STORY_EVIDENCE.map((item) => item.id));
     for (const question of INTERVIEW_QUESTIONS) {
       expect(ids.has(question.evidenceId)).toBe(true);
@@ -188,7 +233,7 @@ describe('Interview view', () => {
     const user = userEvent.setup();
     renderInterview();
 
-    await user.click(screen.getByRole('button', { name: INTERVIEW_QUESTIONS[1].label }));
+    await user.click(await findQuestion(1));
     await user.click(screen.getByRole('button', { name: INTERVIEW_QUESTIONS[1].choices[0].label }));
     await user.click(screen.getByRole('button', { name: 'Add to Journal' }));
 
@@ -200,7 +245,7 @@ describe('Interview view', () => {
     const user = userEvent.setup();
     renderInterview();
 
-    await user.click(screen.getByRole('button', { name: INTERVIEW_QUESTIONS[2].label }));
+    await user.click(await findQuestion(2));
     await user.click(screen.getByRole('button', { name: 'Add to Journal' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(ADD_EVIDENCE_ERROR);

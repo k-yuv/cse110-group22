@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { InterviewModel } from '../InterviewModel';
+import { INTERVIEW_QUESTIONS } from './fakeInterviewService';
 
 describe('InterviewModel', () => {
+  it('starts with no questions when given none', () => {
+    expect(new InterviewModel().getState().questions).toEqual([]);
+  });
+
+  it('does not change the questions it was given', () => {
+    const questions = [...INTERVIEW_QUESTIONS];
+    const model = new InterviewModel(questions);
+
+    model.selectQuestion('q3');
+    model.completeCurrentQuestion();
+
+    expect(questions).toEqual(INTERVIEW_QUESTIONS);
+  });
+
   it('starts with all interview questions available', () => {
-    const model = new InterviewModel();
+    const model = new InterviewModel(INTERVIEW_QUESTIONS);
 
     expect(model.getState()).toMatchObject({
       questions: [
@@ -16,7 +31,7 @@ describe('InterviewModel', () => {
   });
 
   it('selects a question and then one of its answer choices', () => {
-    const model = new InterviewModel();
+    const model = new InterviewModel(INTERVIEW_QUESTIONS);
 
     model.selectQuestion('q1');
     expect(model.getState().question?.answer).toBe('Our catnip is perfectly safe.');
@@ -36,7 +51,7 @@ describe('InterviewModel', () => {
   });
 
   it('returns to the question list and removes the completed question', () => {
-    const model = new InterviewModel();
+    const model = new InterviewModel(INTERVIEW_QUESTIONS);
 
     model.selectQuestion('q1');
     model.selectChoice('q1-1');
@@ -48,7 +63,7 @@ describe('InterviewModel', () => {
   });
 
   it('ignores invalid question and choice selections', () => {
-    const model = new InterviewModel();
+    const model = new InterviewModel(INTERVIEW_QUESTIONS);
 
     model.selectQuestion('missing');
     model.selectChoice('q1-1');
@@ -60,7 +75,7 @@ describe('InterviewModel', () => {
   });
 
   it('can complete the no-choice question and finish the interview', () => {
-    const model = new InterviewModel();
+    const model = new InterviewModel(INTERVIEW_QUESTIONS);
 
     model.selectQuestion('q3');
     model.completeCurrentQuestion();

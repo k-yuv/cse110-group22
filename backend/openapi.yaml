@@ -150,8 +150,32 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
+  /api/interviews/{id}:
+    parameters:
+      - $ref: '#/components/parameters/InterviewId'
+    get:
+      summary: Get an interview's questions, the replies, follow-ups, and the evidence each one gives
+      responses:
+        '200':
+          description: The interview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interview'
+        default:
+          $ref: '#/components/responses/Error'
+
 components:
   parameters:
+    InterviewId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+
     AiImageId:
       name: id
       in: path
@@ -177,6 +201,62 @@ components:
         minimum: 1
 
   schemas:
+    Interview:
+      type: object
+      required: [id, questions]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+        questions:
+          description: The questions the player can ask, in the order they're listed
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/InterviewQuestion'
+
+    InterviewQuestion:
+      type: object
+      required: [id, label, answer, evidenceId, choices]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+        label:
+          description: What the player asks
+          type: string
+          minLength: 1
+        answer:
+          description: What the interviewee replies
+          type: string
+          minLength: 1
+        evidenceId:
+          description: The story evidence Add to Journal saves for this question
+          type: string
+          minLength: 1
+        choices:
+          description: Follow-up questions. The player can ask at most one.
+          type: array
+          items:
+            $ref: '#/components/schemas/InterviewChoice'
+
+    InterviewChoice:
+      type: object
+      required: [id, label, answer]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+        label:
+          type: string
+          minLength: 1
+        answer:
+          type: string
+          minLength: 1
+
     NewAnswer:
       type: object
       required: [choice]

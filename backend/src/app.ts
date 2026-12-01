@@ -5,6 +5,7 @@ import notesRouter from './features/notes/notes.router';
 import questionsRouter from './features/questions/questions.router';
 import aiImagesRouter from './features/aiImages/aiImages.router';
 import articleRouter from './features/article/article.router';
+import interviewsRouter from './features/interviews/interviews.router';
 import { errorHandler } from './middleware/errorHandler';
 import { IMAGES_DIR, IMAGES_URL } from './utils/images';
 
@@ -82,6 +83,34 @@ export interface ArticleResult {
   ending: 'good' | 'bad';
 }
 
+// Matches the InterviewChoice schema in backend/openapi.yaml: a follow-up the
+// player can ask after a question, and the reply.
+export interface InterviewChoice {
+  id: string;
+  label: string;
+  answer: string;
+}
+
+// Matches the InterviewQuestion schema in backend/openapi.yaml.
+export interface InterviewQuestion {
+  id: string;
+  // What the player asks.
+  label: string;
+  // What the interviewee replies.
+  answer: string;
+  // The story evidence (see frontend Journal/storyEvidence.ts) Add to Journal saves.
+  evidenceId: string;
+  // Follow-ups. The player can ask at most one. May be empty.
+  choices: InterviewChoice[];
+}
+
+// Matches the Interview schema in backend/openapi.yaml. Saved as-is in
+// backend/data/interviews.json.
+export interface Interview {
+  id: string;
+  questions: InterviewQuestion[];
+}
+
 const app = express();
 
 app.use(express.json());
@@ -111,6 +140,7 @@ app.use('/api/notes', notesRouter);
 app.use('/api/chapters/:chapter/questions', questionsRouter);
 app.use('/api/ai-images', aiImagesRouter);
 app.use('/api/article', articleRouter);
+app.use('/api/interviews', interviewsRouter);
 
 // Must stay last: it only runs when something above passed along an error.
 app.use(errorHandler);
