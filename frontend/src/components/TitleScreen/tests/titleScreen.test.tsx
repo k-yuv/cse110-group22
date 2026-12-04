@@ -53,30 +53,22 @@ function renderTitleScreen() {
 }
 
 describe('TitleScreen', () => {
-  it.each([
-    ['START', ROUTES.desk],
-    ['Teacher\nDashboard', ROUTES.teacherDashboard],
-  ])('takes %s to its configured route', async (buttonName, route) => {
+  it('takes START to the desk', async () => {
     const user = userEvent.setup();
     renderTitleScreen();
 
-    await user.click(screen.getByRole('button', { name: buttonName }));
+    await user.click(screen.getByRole('button', { name: 'START' }));
 
-    expect(screen.getByTestId('location')).toHaveTextContent(route);
+    expect(screen.getByTestId('location')).toHaveTextContent(ROUTES.desk);
   });
 
-  it('renders the title artwork button text', () => {
+  it('renders the title artwork and only the START and OPTIONS buttons', () => {
     renderTitleScreen();
 
     expect(screen.getAllByRole('img', { name: 'title artwork' })).toHaveLength(2);
 
     const buttons = screen.getAllByRole('button');
-    expect(buttons).toHaveLength(3);
-    expect(buttons.map((button) => button.textContent)).toEqual([
-      'START',
-      'OPTIONS',
-      'Teacher\nDashboard',
-    ]);
+    expect(buttons.map((button) => button.textContent)).toEqual(['START', 'OPTIONS']);
   });
 
   it('opens Settings when OPTIONS is clicked without navigating', async () => {

@@ -97,15 +97,6 @@ export default function TitleScreen() {
                         fontSize={40 * fontScale}
                         onClick={() => setSettingsOpen(true)}
                     />
-                    <TitleButton
-                        text={'Teacher\nDashboard'}
-                        x={35 * layoutScale}
-                        y={700 * layoutScale}
-                        width={buttonWidth}
-                        height={buttonHeight}
-                        fontSize={32 * fontScale}
-                        onClick={() => navigate(ROUTES.teacherDashboard)}
-                    />
                     {/** cat image */}
                     <URLImage
                         src={titleImage}
