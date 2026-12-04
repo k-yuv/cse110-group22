@@ -2,7 +2,7 @@ import path from 'node:path';
 import express from 'express';
 import * as OpenApiValidator from 'express-openapi-validator';
 import notesRouter from './features/notes/notes.router';
-import questionsRouter from './features/questions/questions.router';
+import socialMediaRouter from './features/socialMedia/socialMedia.router';
 import aiImagesRouter from './features/aiImages/aiImages.router';
 import articleRouter from './features/article/article.router';
 import { errorHandler } from './middleware/errorHandler';
@@ -20,20 +20,30 @@ export interface Note {
   created_at: string;
 }
 
-// Matches the Question schema in backend/openapi.yaml.
-export interface Question {
-  chapter: number;
-  number: number;
-  content: string;
-  // Always exactly 4 answer choices. A choice is referred to by its position (0-3).
-  choices: string[];
+// Matches the SocialThought schema in backend/openapi.yaml: one of the four
+// answers to "is this post reliable?" in the Social Media chapter.
+export interface SocialThought {
+  id: string;
+  text: string;
 }
 
-// How a question is saved in backend/data/questions.json. The correct choice
-// is never sent to the client, so it isn't part of the Question schema.
-export interface StoredQuestion extends Question {
-  // Position (0-3) in `choices` of the correct answer.
-  correctChoice: number;
+// How one post's thoughts are saved in backend/data/socialMediaThoughts.json.
+// The post itself (its text, author, and so on) stays in the frontend. Which
+// thought is correct, and the feedback, are only sent after the player picks.
+export interface StoredSocialPostThoughts {
+  // The Social Media level, e.g. "catnip".
+  levelId: string;
+  // The post these thoughts are for. Must match the post's id in the frontend.
+  postId: string;
+  // Always exactly 4, exactly one of them correct.
+  thoughts: (SocialThought & { correct: boolean; feedback: string })[];
+}
+
+// Matches the SocialThoughtResult schema in backend/openapi.yaml.
+export interface SocialThoughtResult {
+  correct: boolean;
+  // Explains why the thought is right or wrong.
+  feedback: string;
 }
 
 // Matches the AnswerResult schema in backend/openapi.yaml.
@@ -108,7 +118,7 @@ app.get('/api/health', (req, res) => {
 
 // Feature routers. Each one handles every URL under its prefix.
 app.use('/api/notes', notesRouter);
-app.use('/api/chapters/:chapter/questions', questionsRouter);
+app.use('/api/social-media', socialMediaRouter);
 app.use('/api/ai-images', aiImagesRouter);
 app.use('/api/article', articleRouter);
 
