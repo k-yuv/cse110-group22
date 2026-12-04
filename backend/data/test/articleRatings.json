@@ -1,0 +1,70 @@
+[
+  {
+    "subjectId": "subject-what-happens",
+    "ratings": {
+      "ev-ucc-study": "strong",
+      "ev-cnn-article": "weak"
+    }
+  },
+  {
+    "subjectId": "subject-how-many",
+    "ratings": {
+      "ev-ucc-study": "strong"
+    }
+  },
+  {
+    "subjectId": "subject-ingredient",
+    "ratings": {
+      "ev-nicotine": "strong",
+      "ev-ceo-pr-claims": "weak"
+    }
+  },
+  {
+    "subjectId": "subject-company-knows",
+    "ratings": {
+      "ev-ceo-values": "strong",
+      "ev-ceo-request": "weak"
+    }
+  },
+  {
+    "subjectId": "subject-motive",
+    "ratings": {
+      "ev-ceo-values": "strong",
+      "ev-ceo-request": "weak",
+      "ev-ceo-pr-claims": "weak"
+    }
+  },
+  {
+    "subjectId": "subject-why-trusted",
+    "ratings": {
+      "ev-cnn-owner": "strong",
+      "ev-cnn-omission": "strong",
+      "ev-rentfreecat-post": "strong",
+      "ev-cnn-article": "weak",
+      "ev-ceo-pr-claims": "weak"
+    }
+  },
+  {
+    "subjectId": "subject-left-out",
+    "ratings": {
+      "ev-cnn-omission": "strong",
+      "ev-ucc-study": "strong",
+      "ev-cnn-article": "weak"
+    }
+  },
+  {
+    "subjectId": "subject-online-praise",
+    "ratings": {
+      "ev-rentfreecat-post": "strong"
+    }
+  },
+  {
+    "subjectId": "subject-rebuttal",
+    "ratings": {
+      "ev-ucc-study": "strong",
+      "ev-nicotine": "strong",
+      "ev-ceo-pr-claims": "weak",
+      "ev-cnn-article": "weak"
+    }
+  }
+]

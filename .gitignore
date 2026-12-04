@@ -16,8 +16,8 @@ npm-debug.log*
 # Local data saved by the backend (notes.json, and test data in data/test/).
 # The AI minigame's image files in data/images/ are the exception: they're
 # committed so everyone has them.
-backend/data/*
-!backend/data/images/
+# backend/data/*
+# !backend/data/images/
 
 # Operating system and editor files
 .DS_Store
