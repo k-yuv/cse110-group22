@@ -3,7 +3,6 @@ import { EvidenceModel } from '../EvidenceModel';
 import { JournalController } from '../JournalController';
 import { ALL_STORY_EVIDENCE, STORY_EVIDENCE } from '../storyEvidence';
 import { getArticleActivity } from '../../../services/articles';
-import { INTERVIEW_QUESTIONS } from '../../Interview/InterviewModel';
 import { SOCIAL_LEVELS } from '../../Social-Media/socialMediaContent';
 import { addEvidence, clearEvidence, getEvidence } from '../../../services/journal';
 
@@ -220,6 +219,11 @@ describe('JournalController', () => {
 // Nothing fills the journal for the player: each story activity adds its own
 // evidence as it's finished, and Create Article only unlocks after all of them.
 // So the activities together have to give every piece of story evidence.
+// The interview's evidence comes from the backend (backend/seed/interviews.json),
+// which this test can't load. backend/src/features/interviews/tests/interviews.test.ts
+// checks the seed gives exactly these.
+const INTERVIEW_EVIDENCE_IDS = ['ev-ceo-pr-claims', 'ev-ceo-values', 'ev-ceo-request', 'ev-ceo-deluxe-hint'];
+
 describe('story evidence', () => {
   it('gives every story event at least one piece of evidence', () => {
     for (const items of Object.values(STORY_EVIDENCE)) {
@@ -231,7 +235,7 @@ describe('story evidence', () => {
     const given = [
       ...(await getArticleActivity()).evidenceIds,
       ...Object.values(SOCIAL_LEVELS).flatMap((level) => level.posts.flatMap((post) => post.evidenceIds)),
-      ...INTERVIEW_QUESTIONS.map((question) => question.evidenceId),
+      ...INTERVIEW_EVIDENCE_IDS,
     ];
 
     expect([...given].sort()).toEqual(ALL_STORY_EVIDENCE.map((item) => item.id).sort());

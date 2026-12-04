@@ -14,6 +14,8 @@ import BackConfirmation from '../Back-Confirmation/backConfirmationView';
 
 export const HINT_TEXT =
   'Ask questions to gather more evidence. Pick the questions you think will reveal the most information.';
+export const LOADING_TEXT = 'Getting the interview ready...';
+export const RETRY_LABEL = 'Try again';
 
 const WIDTH = 1280;
 const HEIGHT = 832;
@@ -141,6 +143,8 @@ export default function Interview() {
     question,
     choice,
     complete,
+    loading,
+    loadFailed,
     windowWidth,
     windowHeight,
     error,
@@ -148,6 +152,7 @@ export default function Interview() {
     onSelectChoice,
     onAddToJournal,
     onFinishInterview,
+    onRetryLoad,
     onBack,
     backConfirmation,
   } = useInterviewModel();
@@ -187,7 +192,17 @@ export default function Interview() {
       <BackConfirmation activityName={ACTIVITY_NAME} {...backConfirmation} />
       <SettingsButton />
       <HintButton hint={HINT_TEXT} />
-      {error && <p role="alert">{error}</p>}
+      {/* Above the canvas, which is drawn after it and would otherwise cover Try again. */}
+      {error && (
+        <div style={{ position: 'absolute', right: 24, bottom: 24, zIndex: 10, display: 'flex', gap: 12, alignItems: 'center' }}>
+          <p role="alert" style={{ margin: 0 }}>{error}</p>
+          {loadFailed && (
+            <button type="button" onClick={onRetryLoad}>
+              {RETRY_LABEL}
+            </button>
+          )}
+        </div>
+      )}
       <section
         style={{
           position: 'absolute',
@@ -206,7 +221,9 @@ export default function Interview() {
               <URLImage src={cat} x={0} y={0} width={480} height={648} />
             </Group>
 
-            {!complete && !question && (
+            {loading && <PromptBox text={LOADING_TEXT} y={80} />}
+
+            {!loading && !loadFailed && !complete && !question && (
               <>
                 <PromptBox text="Let's interview the CEO of Big Drug Inc! Select a question to ask." y={80} />
                 {questions.map((item, index) => (
