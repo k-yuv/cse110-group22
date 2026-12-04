@@ -1,15 +1,6 @@
-export interface InterviewChoice {
-  id: string;
-  label: string;
-  answer: string;
-}
+import type { InterviewChoice, InterviewQuestion } from '../../services/interviews';
 
-export interface InterviewQuestion {
-  id: string;
-  label: string;
-  answer: string;
-  choices: InterviewChoice[];
-}
+export type { InterviewChoice, InterviewQuestion };
 
 export interface InterviewState {
   questions: readonly InterviewQuestion[];
@@ -17,34 +8,16 @@ export interface InterviewState {
   choice?: InterviewChoice;
 }
 
-export const INTERVIEW_QUESTIONS: readonly InterviewQuestion[] = [
-  {
-    id: 'q1',
-    label: 'Q1',
-    answer: 'Q1 answer',
-    choices: [
-      { id: 'q1-1', label: 'Q1.1', answer: 'Q1.1 Answer' },
-      { id: 'q1-2', label: 'Q1.2', answer: 'Q1.2 Answer' },
-    ],
-  },
-  {
-    id: 'q2',
-    label: 'Q2',
-    answer: 'Q2 answer',
-    choices: [{ id: 'q2-1', label: 'Q2.1', answer: 'Q2.1 Answer' }],
-  },
-  {
-    id: 'q3',
-    label: 'Q3',
-    answer: 'Q3 answer',
-    choices: [],
-  },
-];
-
+// Tracks which questions are left and what the player has picked. The
+// questions come from the backend (see services/interviews.ts).
 export class InterviewModel {
-  private remainingQuestions: InterviewQuestion[] = [...INTERVIEW_QUESTIONS];
+  private remainingQuestions: InterviewQuestion[];
   private selectedQuestionId: string | undefined;
   private selectedChoiceId: string | undefined;
+
+  constructor(questions: readonly InterviewQuestion[] = []) {
+    this.remainingQuestions = [...questions];
+  }
 
   getState(): InterviewState {
     const question = this.remainingQuestions.find((item) => item.id === this.selectedQuestionId);

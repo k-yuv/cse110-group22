@@ -95,6 +95,42 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
+  /api/ai-images:
+    get:
+      summary: List every image in the AI image guessing minigame
+      responses:
+        '200':
+          description: All images, in the order they should be shown (without whether each is AI)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AiImage'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /api/ai-images/{id}/answers:
+    parameters:
+      - $ref: '#/components/parameters/AiImageId'
+    post:
+      summary: Guess whether an image is AI-generated and find out if the guess is correct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAiAnswer'
+      responses:
+        '200':
+          description: Whether the guess is correct
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerResult'
+        default:
+          $ref: '#/components/responses/Error'
+
   /api/article/answers:
     post:
       summary: Submit the evidence picked for every article question and find out which ending it earns
@@ -114,8 +150,41 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
+  /api/interviews/{id}:
+    parameters:
+      - $ref: '#/components/parameters/InterviewId'
+    get:
+      summary: Get an interview's questions, the replies, follow-ups, and the evidence each one gives
+      responses:
+        '200':
+          description: The interview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interview'
+        default:
+          $ref: '#/components/responses/Error'
+
 components:
   parameters:
+    InterviewId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+
+    AiImageId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+
     Chapter:
       name: chapter
       in: path
@@ -132,6 +201,62 @@ components:
         minimum: 1
 
   schemas:
+    Interview:
+      type: object
+      required: [id, questions]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+        questions:
+          description: The questions the player can ask, in the order they're listed
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/InterviewQuestion'
+
+    InterviewQuestion:
+      type: object
+      required: [id, label, answer, evidenceId, choices]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+        label:
+          description: What the player asks
+          type: string
+          minLength: 1
+        answer:
+          description: What the interviewee replies
+          type: string
+          minLength: 1
+        evidenceId:
+          description: The story evidence Add to Journal saves for this question
+          type: string
+          minLength: 1
+        choices:
+          description: Follow-up questions. The player can ask at most one.
+          type: array
+          items:
+            $ref: '#/components/schemas/InterviewChoice'
+
+    InterviewChoice:
+      type: object
+      required: [id, label, answer]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+        label:
+          type: string
+          minLength: 1
+        answer:
+          type: string
+          minLength: 1
+
     NewAnswer:
       type: object
       required: [choice]
@@ -175,13 +300,38 @@ components:
             minLength: 1
             maxLength: 200
 
+    AiImage:
+      type: object
+      required: [id, src, alt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+        src:
+          description: URL to load the picture from, e.g. /api/images/cat.jpg
+          type: string
+          minLength: 1
+        alt:
+          description: Text description of the picture, for screen readers
+          type: string
+
+    NewAiAnswer:
+      type: object
+      required: [isAi]
+      additionalProperties: false
+      properties:
+        isAi:
+          description: The player's guess. true means "this image is AI-generated"
+          type: boolean
+
     NewArticleAnswers:
       type: object
       required: [answers]
       additionalProperties: false
       properties:
         answers:
-          description: 'Subject (question) id → the evidence ids picked for it, e.g. {"subject-cause": ["ev-marshal", "ev-foreman"]}'
+          description: 'Subject (question) id → the evidence ids picked for it, e.g. {"subject-left-out": ["ev-cnn-omission", "ev-ucc-study"]}'
           type: object
           additionalProperties:
             type: array
